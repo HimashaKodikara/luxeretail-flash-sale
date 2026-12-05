@@ -1,0 +1,45 @@
+# Local end-to-end run:  mvn -DskipTests package && docker compose up --build
+# Storefront: http://localhost:8080   Inventory API: :8081   Order API: :8082
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: luxe
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-localdev}   # local only; Azure uses Key Vault
+      POSTGRES_DB: inventorydb
+    volumes:
+      - ./infra/local-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U luxe -d inventorydb"]
+      interval: 5s
+      retries: 10
+
+  inventory-service:
+    build: ./inventory-service
+    environment:
+      SERVICE_NAME: inventory-service
+      DB_URL: jdbc:postgresql://postgres:5432/inventorydb
+      DB_USERNAME: luxe
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-localdev}
+    ports: ["8081:8080"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  order-service:
+    build: ./order-service
+    environment:
+      SERVICE_NAME: order-service
+      DB_URL: jdbc:postgresql://postgres:5432/orderdb
+      DB_USERNAME: luxe
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-localdev}
+      INVENTORY_BASE_URL: http://inventory-service:8080
+    ports: ["8082:8080"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      inventory-service: { condition: service_healthy }
+
+  storefront:
+    image: nginx:alpine
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+    ports: ["8080:80"]

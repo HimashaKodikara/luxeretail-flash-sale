@@ -1,0 +1,144 @@
+# LuxeRetail DevSecOps pipeline
+#   commit -> Maven build + unit tests + coverage + complexity gate
+#          -> SonarQube Cloud quality gate (blocks bugs / vulnerabilities / complex code)
+#          -> Trivy dependency + secret scan
+#          -> Docker build -> Trivy image scan -> push to Azure Container Registry
+#          -> blue/green (zero-downtime) deploy to Azure Container Apps with smoke test + auto-rollback
+#
+# Repository VARIABLES (Settings > Secrets and variables > Actions > Variables) - printed by infra/setup.sh:
+#   AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID, AZURE_RESOURCE_GROUP, ACR_NAME, ACR_LOGIN_SERVER,
+#   SONAR_ORGANIZATION, SONAR_PROJECT_KEY
+# Repository SECRET: SONAR_TOKEN   (Azure uses OIDC - no Azure password is stored in GitHub)
+
+name: DevSecOps - build, scan, deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devsecops-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  JAVA_VERSION: "21"
+  TRIVY_IMAGE: aquasec/trivy:0.58.1   # pin scanner versions; bump deliberately
+
+jobs:
+  # ---------------------------------------------------------------- 1. CI + code security
+  build:
+    name: Build, test and quality gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0              # full history so Sonar can detect "new code"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - name: Maven build, unit tests, JaCoCo coverage, PMD cognitive-complexity gate
+        run: mvn -B -ntp verify
+
+      - name: SonarQube Cloud analysis and quality gate (fails the build if the gate fails)
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: >
+          mvn -B -ntp org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
+          -Dsonar.host.url=https://sonarcloud.io
+          -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+          -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
+          -Dsonar.qualitygate.wait=true
+          -Dsonar.qualitygate.timeout=300
+
+      - name: Trivy - vulnerable dependencies and leaked secrets in the repo
+        run: >
+          docker run --rm -v "$PWD:/src" -v "$HOME/.cache/trivy:/root/.cache/trivy" ${{ env.TRIVY_IMAGE }}
+          fs --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 /src
+
+      - name: Upload tested JARs (build once, deploy the same artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: jars
+          path: "*/target/*.jar"
+          retention-days: 7
+
+  # ---------------------------------------------------------------- 2. Container build + scan + push
+  image:
+    name: Image ${{ matrix.service }}
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write                 # OIDC token for Azure login
+    strategy:
+      matrix:
+        service: [inventory-service, order-service]
+    env:
+      IMAGE: ${{ vars.ACR_LOGIN_SERVER || 'local' }}/${{ matrix.service }}:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: jars
+
+      - name: Docker build
+        run: docker build -t "$IMAGE" ./${{ matrix.service }}
+
+      - name: Trivy - container image scan (blocks HIGH/CRITICAL fixable CVEs)
+        run: >
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock ${{ env.TRIVY_IMAGE }}
+          image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$IMAGE"
+
+      - name: Azure login (OIDC, no stored credentials)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Push to Azure Container Registry
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          az acr login --name "${{ vars.ACR_NAME }}"
+          docker push "$IMAGE"
+
+  # ---------------------------------------------------------------- 3. Zero-downtime CD
+  deploy:
+    name: Deploy ${{ matrix.service }}
+    needs: image
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production           # add required reviewers here for a manual approval gate
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      max-parallel: 1                 # inventory first, then order (order depends on inventory)
+      matrix:
+        service: [inventory-service, order-service]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Blue/green deploy with smoke test and automatic rollback
+        run: |
+          SUFFIX="r${{ github.run_number }}-${{ github.run_attempt }}-${GITHUB_SHA::7}"
+          bash infra/deploy-bluegreen.sh "${{ vars.AZURE_RESOURCE_GROUP }}" "${{ matrix.service }}" "$SUFFIX" \
+            --image "${{ vars.ACR_LOGIN_SERVER }}/${{ matrix.service }}:${{ github.sha }}"

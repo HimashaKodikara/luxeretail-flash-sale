@@ -6,22 +6,32 @@
 #   Optional: GitHub CLI (gh auth login).
 #
 # Usage:
-#   export GITHUB_REPO="your-github-user/luxeretail-flash-sale"
-#   export BUDGET_EMAIL="you@example.com"
-#   export LOCATION="southeastasia"   # optional; default is southeastasia
-#   export BUDGET_AMOUNT="30"         # USD; alert threshold, NOT a spending cap
-#   bash infra/setup.sh
+#   1. Edit the CONFIGURATION block below (or export the same names to override).
+#   2. bash infra/setup.sh
 #
 # Existing resources are reused where possible. Review Azure costs before running.
 
 set -euo pipefail
 
-: "${GITHUB_REPO:?Set GITHUB_REPO=owner/repo}"
-: "${BUDGET_EMAIL:?Set BUDGET_EMAIL=you@example.com}"
-
+# ===================== CONFIGURATION (edit these) =====================
+GITHUB_REPO="${GITHUB_REPO:-HimashaKodikara/luxeretail-flash-sale}"
+BUDGET_EMAIL="${BUDGET_EMAIL:-s92068305@ousl.lk}"
 LOCATION="${LOCATION:-southeastasia}"
-OWNER="${OWNER:-$(az account show --query user.name -o tsv)}"
 BUDGET_AMOUNT="${BUDGET_AMOUNT:-30}"
+
+
+PG_LOCATION="${PG_LOCATION:-eastasia}"
+PG_SKU="${PG_SKU:-Standard_B1ms}"          # Burstable: Standard_B1ms (cheapest), Standard_B2s, ...
+# ======================================================================
+
+if [[ "$GITHUB_REPO" == YOUR_GITHUB_USERNAME/* ]]; then
+  echo "Set GITHUB_REPO in the CONFIGURATION block (owner/repo)." >&2; exit 1
+fi
+if [[ "$BUDGET_EMAIL" == "your@email.com" ]]; then
+  echo "Set BUDGET_EMAIL in the CONFIGURATION block." >&2; exit 1
+fi
+
+OWNER="${OWNER:-$(az account show --query user.name -o tsv)}"
 
 az config set extension.use_dynamic_install=yes_without_prompt -o none 2>/dev/null || true
 az extension add --name containerapp --upgrade -o none 2>/dev/null || true
@@ -130,12 +140,12 @@ fi
 az keyvault secret set --vault-name "$KV" \
   -n appinsights-connection-string --value "$AI_CONN" -o none
 
-step "PostgreSQL Flexible Server $PG (Burstable Standard_B2s; paid compute)"
+step "PostgreSQL Flexible Server $PG (Burstable $PG_SKU in $PG_LOCATION; paid compute)"
 if ! az postgres flexible-server show -g "$RG" -n "$PG" -o none 2>/dev/null; then
   az postgres flexible-server create \
-    -g "$RG" -n "$PG" -l "$LOCATION" \
+    -g "$RG" -n "$PG" -l "$PG_LOCATION" \
     --admin-user "$PG_USER" --admin-password "$PG_PASS" \
-    --tier Burstable --sku-name Standard_B2s \
+    --tier Burstable --sku-name "$PG_SKU" \
     --storage-size 32 --version 16 \
     --backup-retention 7 --public-access 0.0.0.0 \
     --tags "${TAGS[@]}" --yes -o none
@@ -144,8 +154,8 @@ else
 fi
 
 for db in inventorydb orderdb; do
-  if ! az postgres flexible-server db show -g "$RG" -s "$PG" -d "$db" -o none 2>/dev/null; then
-    az postgres flexible-server db create -g "$RG" -s "$PG" -d "$db" -o none
+  if ! az postgres flexible-server db show -g "$RG" --server-name "$PG" --name "$db" -o none 2>/dev/null; then
+    az postgres flexible-server db create -g "$RG" --server-name "$PG" --name "$db" -o none
   else
     echo "    database $db already exists; reusing it"
   fi
@@ -374,6 +384,7 @@ Provisioning completed.
 
   Resource group : $RG
   Region         : $LOCATION
+  PostgreSQL     : $PG_HOST ($PG_SKU, $PG_LOCATION)
   Storefront     : $WEB_URL
   Inventory API  : https://$INV_FQDN/api/products
   Order API      : https://$ORD_FQDN/api/orders
@@ -387,7 +398,7 @@ Provisioning completed.
     bash infra/teardown.sh
 
 IMPORTANT:
-  The PostgreSQL Standard_B2s SKU is paid compute.
+  The PostgreSQL $PG_SKU SKU is paid compute.
   The monthly budget sends alerts; it does NOT stop spending.
 =====================================================================
 EOF

@@ -3,8 +3,11 @@
 FROM eclipse-temurin:21-jre-alpine
 
 # Azure Monitor Application Insights Java agent (JVM memory/CPU, requests, dependencies, logs)
-ARG AI_AGENT_VERSION=3.6.2
+ARG AI_AGENT_VERSION=3.7.10
 ADD --chmod=644 https://github.com/microsoft/ApplicationInsights-Java/releases/download/${AI_AGENT_VERSION}/applicationinsights-agent-${AI_AGENT_VERSION}.jar /opt/applicationinsights-agent.jar
+
+# Pick up patched Alpine packages (base image lags behind security fixes)
+RUN apk upgrade --no-cache
 
 # Never run as root inside the container
 RUN addgroup -S app && adduser -S app -G app

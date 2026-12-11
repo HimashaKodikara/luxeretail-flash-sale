@@ -1437,6 +1437,17 @@
       flex-wrap: wrap;
     }
 
+    .footer-project {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .footer-project-detail {
+      color: var(--ink-secondary);
+      font-size: 11.5px;
+    }
+
     /* ---------- Responsive ---------- */
     @media (max-width: 860px) {
       .hero {
@@ -1680,7 +1691,10 @@
 
   <footer>
     <div class="footer-inner">
-      <span>&copy; <span id="footer-year">2026</span> LuxeRetail. All rights reserved.</span>
+      <div class="footer-project">
+        <span>&copy; <span id="footer-year">2026</span> LuxeRetail. All rights reserved.</span>
+        <span class="footer-project-detail">OUSL Cloud Computing &middot; Case Study </span>
+      </div>
       <span class="footer-links">
         <span>Limit 5 per item per order</span>
         <span>Live stock, never oversold</span>

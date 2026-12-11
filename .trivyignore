@@ -1,0 +1,6 @@
+# Accepted risk: spring-webmvc CVEs whose free fix ships only in Spring Framework 7 (Spring Boot 4).
+# Neither service uses XSLT views, SSE (SseEmitter / text/event-stream) or FragmentsRendering
+# (grep of inventory-service/src and order-service/src, 2026-12-11).
+# Remove these entries after the Spring Boot 4 upgrade. Expiry forces a review if that slips.
+CVE-2026-47884 exp:2027-01-31
+CVE-2026-47890 exp:2027-01-31

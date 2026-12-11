@@ -63,7 +63,7 @@ jobs:
       - name: Trivy - vulnerable dependencies and leaked secrets in the repo
         run: >
           docker run --rm -v "$PWD:/src" -v "$HOME/.cache/trivy:/root/.cache/trivy" ${{ env.TRIVY_IMAGE }}
-          fs --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 /src
+          fs --scanners vuln,secret --ignorefile /src/.trivyignore --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 /src
 
       - name: Upload tested JARs (build once, deploy the same artifact)
         uses: actions/upload-artifact@v4
@@ -93,12 +93,13 @@ jobs:
           name: jars
 
       - name: Docker build
-        run: docker build -t "$IMAGE" ./${{ matrix.service }}
+        run: docker build --pull --no-cache -t "$IMAGE" ./${{ matrix.service }}
 
       - name: Trivy - container image scan (blocks HIGH/CRITICAL fixable CVEs)
         run: >
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock ${{ env.TRIVY_IMAGE }}
-          image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$IMAGE"
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock
+          -v "$PWD/.trivyignore:/.trivyignore:ro" ${{ env.TRIVY_IMAGE }}
+          image --ignorefile /.trivyignore --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$IMAGE"
 
       - name: Azure login (OIDC, no stored credentials)
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

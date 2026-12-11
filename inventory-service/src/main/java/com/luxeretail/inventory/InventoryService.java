@@ -42,4 +42,23 @@ public class InventoryService {
             throw new ProductNotFoundException(sku);
         }
     }
+        public int complexityDemo(int a, int b, int c, int d) {
+        int result = 0;
+
+        if (a > 0) {
+            if (b > 0) {
+                if (c > 0) {
+                    if (d > 0) {
+                        for (int i = 0; i < a; i++) {
+                            if (i % 2 == 0) {
+                                result++;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        return result;
+    }
 }

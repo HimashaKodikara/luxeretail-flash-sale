@@ -1,13 +1,32 @@
 <?xml version="1.0"?>
-<ruleset name="LuxeRetail complexity gate"
+<ruleset name="LuxeRetail complexity and quality gate"
          xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
-    <description>Blocks methods that are too hard to understand (cognitive complexity &gt; 15).</description>
+    <description>
+        DevSecOps static quality gate for LuxeRetail Java microservices: blocks overly complex
+        or overly long methods to maintain reliability during high-traffic flash sales.
+    </description>
 
+    <!-- Keep cognitive complexity bounded so flash-sale inventory/order logic stays maintainable -->
     <rule ref="category/java/design.xml/CognitiveComplexity">
         <properties>
             <property name="reportLevel" value="15"/>
+        </properties>
+    </rule>
+
+    <!-- Flag excessively long methods early during CI checks -->
+    <rule ref="category/java/design.xml/ExcessiveMethodLength">
+        <properties>
+            <property name="minimum" value="80"/>
+        </properties>
+    </rule>
+
+    <!-- Guard against high branching complexity in core order/inventory paths -->
+    <rule ref="category/java/design.xml/CyclomaticComplexity">
+        <properties>
+            <property name="cycloOptions" value=""/>
+            <property name="reportLevel" value="12"/>
         </properties>
     </rule>
 </ruleset>

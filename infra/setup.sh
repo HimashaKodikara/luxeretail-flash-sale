@@ -282,6 +282,7 @@ create_app() {
       "db-password=keyvaultref:$KV_URI/secrets/db-password,identityref:$APPS_ID_RES" \
       "appinsights-cs=keyvaultref:$KV_URI/secrets/appinsights-connection-string,identityref:$APPS_ID_RES" \
     --env-vars \
+      "SPRING_PROFILES_ACTIVE=prod" \
       "SERVICE_NAME=$name" \
       "DB_URL=jdbc:postgresql://$PG_HOST:5432/$db?sslmode=require" \
       "DB_USERNAME=$PG_USER" \

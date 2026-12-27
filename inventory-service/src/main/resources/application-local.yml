@@ -1,0 +1,6 @@
+# Development only: in-memory storage is discarded when the process stops.
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:h2:mem:inventorydb;MODE=PostgreSQL;DB_CLOSE_DELAY=-1}
+    username: ${DB_USERNAME:sa}
+    password: ${DB_PASSWORD:}

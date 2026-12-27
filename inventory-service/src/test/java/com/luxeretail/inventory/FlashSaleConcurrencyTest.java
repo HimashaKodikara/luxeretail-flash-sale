@@ -2,6 +2,10 @@ package com.luxeretail.inventory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.luxeretail.inventory.exception.InsufficientStockException;
+import com.luxeretail.inventory.model.Product;
+import com.luxeretail.inventory.repository.ProductRepository;
+import com.luxeretail.inventory.service.InventoryService;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,9 +16,11 @@ import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 
 /** Proves the atomic reservation never oversells when many shoppers check out at once. */
 @SpringBootTest
+@ActiveProfiles("test")
 class FlashSaleConcurrencyTest {
 
     private static final String SKU = "TEST-FLASH";

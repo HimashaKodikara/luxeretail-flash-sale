@@ -1,0 +1,10 @@
+# Isolated from deployment DB_* environment variables.
+spring:
+  datasource:
+    url: jdbc:h2:mem:inventorytest;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+
+app:
+  cors:
+    allowed-origins: http://localhost:8080

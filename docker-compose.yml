@@ -17,6 +17,8 @@ services:
   inventory-service:
     build: ./inventory-service
     environment:
+      SPRING_PROFILES_ACTIVE: prod
+      CORS_ALLOWED_ORIGINS: http://localhost:8080
       SERVICE_NAME: inventory-service
       DB_URL: jdbc:postgresql://postgres:5432/inventorydb
       DB_USERNAME: luxe
@@ -28,6 +30,8 @@ services:
   order-service:
     build: ./order-service
     environment:
+      SPRING_PROFILES_ACTIVE: prod
+      CORS_ALLOWED_ORIGINS: http://localhost:8080
       SERVICE_NAME: order-service
       DB_URL: jdbc:postgresql://postgres:5432/orderdb
       DB_USERNAME: luxe

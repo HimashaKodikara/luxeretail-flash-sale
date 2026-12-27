@@ -64,3 +64,74 @@ Then, in GitHub, add the secret `SONAR_TOKEN` and the variables `SONAR_ORGANIZAT
 ```bash
 bash infra/teardown.sh
 ```
+
+
+## Spring Boot conventions
+
+Each service keeps its `@SpringBootApplication` class in its root package so Spring
+can discover all child packages without custom component or entity scans:
+
+```text
+com.luxeretail.inventory / com.luxeretail.order
+  config/       validated configuration properties and CORS configuration
+  controller/   REST endpoints and response mapping
+  dto/          request and response records
+  exception/    domain exceptions and centralized ProblemDetail handling
+  model/        JPA entities and domain enums
+  repository/   Spring Data JPA repositories
+  service/      business logic and inventory transaction boundaries
+  client/       HTTP integration (order-service only)
+```
+
+Controllers return response records instead of serializing JPA entities. Existing
+API paths, status codes and success response fields are preserved. Order creation
+timestamps use database microsecond precision so create and fetch responses agree. Domain errors,
+request validation errors, malformed JSON and invalid path parameters return
+`application/problem+json`. Validation errors include an `errors` array containing
+`field` and `message`; rejected input values are not included.
+
+Application settings use validated `@ConfigurationProperties`. An empty CORS list,
+a non-HTTP inventory URL or a non-positive inventory timeout fails startup. The
+inventory client translates empty, incomplete, malformed and unexpected error
+responses into HTTP 503 through the order API.
+
+### Profiles and database configuration
+
+| Profile | Purpose | Database configuration |
+| --- | --- | --- |
+| `local` (default) | Development without Docker | In-memory H2; optional `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` overrides |
+| `test` | Automated integration tests | Dedicated H2 databases, independent of deployment `DB_*` values |
+| `prod` | Docker Compose and Azure | Requires `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `CORS_ALLOWED_ORIGINS` |
+
+Docker Compose and `infra/setup.sh` explicitly activate `prod`. For other deployment
+methods, set `SPRING_PROFILES_ACTIVE=prod` and supply the required environment
+variables. The order service also requires `INVENTORY_BASE_URL` under `prod`.
+Existing Azure apps need the profile environment setting when upgrading.
+`CORS_ALLOWED_ORIGINS` is a comma-separated list of storefront origins. Local
+defaults allow `http://localhost:8080` and `http://localhost:5173`; set the variable
+when serving the storefront elsewhere. Deployments should specify exact origins.
+
+Flyway owns schema changes; Hibernate uses `ddl-auto=validate` to check that entity
+mappings agree with the migrated schema. Open Session in View remains disabled.
+The order service deliberately does not wrap the remote inventory call and order
+save in one local transaction: repository save completes its own transaction before
+the service returns, so save or commit failures can trigger stock compensation.
+
+Run `mvn clean verify` from the repository root with Java 21 and Maven installed.
+This runs both modules' tests, creates executable Boot JARs, produces JaCoCo reports
+and enforces the PMD complexity gate. Integration tests cover Flyway startup and
+concurrent stock reservations; regression tests cover API errors, configuration
+binding and invalid inventory responses.
+
+### Scope of this example
+
+These conventions improve maintainability; the application remains a demonstration.
+Production checkout still needs authentication and authorization (including restricted
+inventory mutation endpoints), idempotent reservations and order requests, and durable
+compensation/reconciliation for process crashes or failed stock releases. The current
+compensation is best effort and logs release failures. H2 tests do not replace testing
+migrations and concurrency against the deployed PostgreSQL version.
+
+References: [Spring Boot code structure](https://docs.spring.io/spring-boot/3.5/reference/using/structuring-your-code.html),
+[externalized configuration](https://docs.spring.io/spring-boot/reference/features/external-config.html),
+and [Spring MVC error responses](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-ann-rest-exceptions.html).

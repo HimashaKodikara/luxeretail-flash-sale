@@ -9,6 +9,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.luxeretail.order.client.InventoryClient;
+import com.luxeretail.order.dto.PlaceOrderRequest;
+import com.luxeretail.order.dto.Reservation;
+import com.luxeretail.order.exception.OutOfStockException;
+import com.luxeretail.order.repository.OrderRepository;
+import com.luxeretail.order.service.OrderService;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 

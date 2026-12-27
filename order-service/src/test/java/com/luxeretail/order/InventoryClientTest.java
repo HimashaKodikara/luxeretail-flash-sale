@@ -4,6 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.luxeretail.order.client.InventoryClient;
+import com.luxeretail.order.config.InventoryProperties;
+import com.luxeretail.order.dto.Reservation;
+import com.luxeretail.order.exception.InventoryUnavailableException;
+import com.luxeretail.order.exception.OutOfStockException;
+import com.luxeretail.order.exception.UnknownProductException;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -13,6 +19,8 @@ import java.time.Duration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.web.client.RestClient;
 
 /** Exercises the real HTTP client against a tiny stub of inventory-service. */
@@ -37,7 +45,7 @@ class InventoryClientTest {
         });
         server.start();
         String baseUrl = "http://localhost:" + server.getAddress().getPort();
-        client = new InventoryClient(RestClient.builder(), baseUrl, Duration.ofSeconds(2));
+        client = new InventoryClient(RestClient.builder(), new InventoryProperties(baseUrl, Duration.ofSeconds(2)));
     }
 
     @AfterEach
@@ -90,5 +98,20 @@ class InventoryClientTest {
     void releaseSucceedsOnNoContent() {
         respond(204, "");
         assertThatCode(() -> client.release("LUX-WATCH-001", 1)).doesNotThrowAnyException();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "not-json", "{}", "{\"sku\":\"LUX-WATCH-001\",\"quantity\":1}"})
+    void invalidReservationMeansInventoryUnavailable(String body) {
+        respond(200, body);
+        assertThatThrownBy(() -> client.reserve("LUX-WATCH-001", 1))
+                .isInstanceOf(InventoryUnavailableException.class);
+    }
+
+    @Test
+    void unexpectedClientErrorMeansInventoryUnavailable() {
+        respond(400, "{}");
+        assertThatThrownBy(() -> client.reserve("LUX-WATCH-001", 1))
+                .isInstanceOf(InventoryUnavailableException.class);
     }
 }

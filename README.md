@@ -17,6 +17,7 @@ Shoppers ─► Storefront (Azure Storage static website, optional Front Door CD
 
 | Path | What it is |
 | --- | --- |
+| `common-web/` | Shared validation and sold-out problem responses used by both services |
 | `inventory-service/` | Catalogue + `POST /api/inventory/reserve` (one atomic SQL update, so stock is never oversold) |
 | `order-service/` | `POST /api/orders` – reserves stock, saves the order, releases stock if the save fails (saga) |
 | `.github/workflows/devsecops.yml` | Maven → JaCoCo → PMD complexity gate → SonarQube Cloud quality gate → Trivy fs → Docker → Trivy image → ACR → blue/green deploy |
@@ -31,7 +32,7 @@ Shoppers ─► Storefront (Azure Storage static website, optional Front Door CD
 
 ```bash
 # Option A – no Docker, in-memory H2 databases
-mvn verify                                    # build + tests + coverage + complexity gate
+mvn install                                   # build + tests + coverage + complexity gate; install shared library for spring-boot:run
 mvn -pl inventory-service spring-boot:run     # :8081
 mvn -pl order-service spring-boot:run         # :8082  (second terminal)
 
@@ -118,7 +119,7 @@ save in one local transaction: repository save completes its own transaction bef
 the service returns, so save or commit failures can trigger stock compensation.
 
 Run `mvn clean verify` from the repository root with Java 21 and Maven installed.
-This runs both modules' tests, creates executable Boot JARs, produces JaCoCo reports
+This runs both services' tests, creates executable Boot JARs, produces JaCoCo reports
 and enforces the PMD complexity gate. Integration tests cover Flyway startup and
 concurrent stock reservations; regression tests cover API errors, configuration
 binding and invalid inventory responses.

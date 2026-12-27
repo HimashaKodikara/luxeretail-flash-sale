@@ -84,7 +84,10 @@ class OrderApiTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.errors[0].field").value("customerEmail"));
+                .andExpect(jsonPath("$.detail").value("Request validation failed"))
+                .andExpect(jsonPath("$.errors[0].field").value("customerEmail"))
+                .andExpect(jsonPath("$.errors[0].message").value("must be a well-formed email address"))
+                .andExpect(jsonPath("$.errors[0].rejectedValue").doesNotExist());
     }
 
     @Test

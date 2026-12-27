@@ -76,7 +76,10 @@ class InventoryApiTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.errors[0].field").value("quantity"));
+                .andExpect(jsonPath("$.detail").value("Request validation failed"))
+                .andExpect(jsonPath("$.errors[0].field").value("quantity"))
+                .andExpect(jsonPath("$.errors[0].message").value("must be greater than or equal to 1"))
+                .andExpect(jsonPath("$.errors[0].rejectedValue").doesNotExist());
     }
 
     @Test

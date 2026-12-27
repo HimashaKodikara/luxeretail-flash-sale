@@ -21,6 +21,7 @@
     <description>OUSL Cloud Computing - Case Study 4: inventory and order microservices on Azure</description>
 
     <modules>
+        <module>common-web</module>
         <module>inventory-service</module>
         <module>order-service</module>
     </modules>

@@ -9,7 +9,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.5.16</version>
+        <version>4.1.4</version>
         <relativePath/>
     </parent>
 
@@ -28,27 +28,13 @@
 
     <properties>
         <java.version>21</java.version>
-        <!-- Overrides the PostgreSQL JDBC driver version managed by the Spring Boot BOM -->
-        <postgresql.version>42.7.12</postgresql.version>
-        <!-- CVE overrides on top of the Boot 3.5.16 BOM; drop them after the Boot 4 upgrade -->
-        <tomcat.version>10.1.63</tomcat.version>
-        <jackson-bom.version>2.21.7</jackson-bom.version>
+        <!-- Spring Boot manages a compatible Spring, Tomcat, Jackson and JDBC dependency set. -->
         <jacoco.version>0.8.13</jacoco.version>
         <pmd.plugin.version>3.26.0</pmd.plugin.version>
         <!-- SonarQube Cloud reads JaCoCo XML from target/site/jacoco/jacoco.xml in each module -->
         <sonar.java.source>21</sonar.java.source>
         <sonar.exclusions>**/*Application.java</sonar.exclusions>
     </properties>
-
-    <dependencyManagement>
-        <dependencies>
-            <dependency>
-                <groupId>org.postgresql</groupId>
-                <artifactId>postgresql</artifactId>
-                <version>${postgresql.version}</version>
-            </dependency>
-        </dependencies>
-    </dependencyManagement>
 
     <build>
         <plugins>

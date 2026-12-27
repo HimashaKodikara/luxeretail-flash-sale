@@ -1,6 +1,6 @@
 # LuxeRetail Flash Sale – Java microservices on Azure (OUSL Cloud Computing, Case Study 4)
 
-Two Spring Boot 3 (Java 21) REST microservices for a 24-hour global flash sale. They are deployed to **Azure Container Apps**, which scales out on HTTP load and back to zero off-peak. A **GitHub Actions DevSecOps pipeline** builds, scans and ships them.
+Two Spring Boot 4.1 (Java 21) REST microservices for a 24-hour global flash sale. They are deployed to **Azure Container Apps**, which scales out on HTTP load and back to zero off-peak. A **GitHub Actions DevSecOps pipeline** builds, scans and ships them.
 
 ```
 Shoppers ─► Storefront (Azure Storage static website, optional Front Door CDN)
@@ -27,6 +27,12 @@ Shoppers ─► Storefront (Azure Storage static website, optional Front Door CD
 | `infra/teardown.sh` | Deletes everything |
 | `load-test/flash-sale.js` | k6 spike test (p95 < 2 s threshold) |
 | `frontend/` | Static storefront |
+
+The root Maven parent uses Spring Boot 4.1.4, which manages Spring Framework 7.0.12
+and compatible Tomcat, Jackson and JDBC versions for all modules. Docker base images
+remain unchanged. Java libraries are packaged inside each service JAR; after a
+Maven dependency update, build a fresh JAR and service image before rescanning.
+Existing images retain the dependencies they were built with.
 
 ## Run locally
 
@@ -133,6 +139,6 @@ compensation/reconciliation for process crashes or failed stock releases. The cu
 compensation is best effort and logs release failures. H2 tests do not replace testing
 migrations and concurrency against the deployed PostgreSQL version.
 
-References: [Spring Boot code structure](https://docs.spring.io/spring-boot/3.5/reference/using/structuring-your-code.html),
+References: [Spring Boot code structure](https://docs.spring.io/spring-boot/4.1/reference/using/structuring-your-code.html),
 [externalized configuration](https://docs.spring.io/spring-boot/reference/features/external-config.html),
 and [Spring MVC error responses](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-ann-rest-exceptions.html).
